@@ -186,6 +186,14 @@ acs <- bind_rows(acs_data_a_2010, acs_data_b_2010,
                  acs_data_a_2021, acs_data_b_2021,
                  acs_data_a_2022, acs_data_b_2022,
                  acs_data_a_2023, acs_data_b_2023)
+
+# convert to numeric before any filtering, so comparisons are numeric, not alphabetical
+# also pad state codes to two digits so they match the lookup table ("1" -> "01")
+acs <- acs |>
+  mutate(
+    across(c(AGEP, POVPIP, PWGTP, HICOV, PRIVCOV, PUBCOV), as.numeric),
+    ST = str_pad(as.character(ST), width = 2, pad = "0")
+  )
 ```
 
 ```{r}
@@ -343,11 +351,22 @@ acs <- acs |>
     expansion = ifelse(state_name %in% non_expansion, 0, 1),
     expansion_name = ifelse(state_name %in% non_expansion, "Non-Expansion", "Expansion"),
     # lets create a new column to identify those equal or under 138% FPL
-    low_income = ifelse(POVPIP <= 138, 1, 0),
-    # make sure povert-to-income rartio and subject weights are numeric values for calcs later on
-    POVPIP = as.numeric(POVPIP),
-    PWGTP  = as.numeric(PWGTP),
+    low_income = ifelse(POVPIP <= 138, 1, 0)
   )
+```
+
+```{r}
+# sanity checks after the type fix
+acs |>
+  summarise(age_min = min(AGEP), age_max = max(AGEP))
+
+acs |>
+  group_by(year) |>
+  summarise(n_states = n_distinct(state_name), .groups = "drop")
+
+acs |>
+  filter(year == 2023, state_name == "Texas") |>
+  summarise(share_low_income = weighted.mean(low_income, PWGTP))
 ```
 
 ```{r}
@@ -486,7 +505,7 @@ rank_json <- rank_tbl |>
   select(rank, state_name, insured_rate, expansion_name)
 
 # create a json file to use for the website
-# write_json(rank_json, "json/state-insurance-ranking.json", pretty = TRUE, auto_unbox = TRUE)
+write_json(rank_json, "json/state-insurance-ranking.json", pretty = TRUE, auto_unbox = TRUE)
 ```
 
 # Plot: Personograph of Uninsured Rates by State
@@ -514,24 +533,24 @@ for (i in 1:nrow(state_personograph)) {
   )
 
   # save each personograph so we can add it to our poster
-  # png(
-  #   filename = paste0("images/personograph/", state_personograph$state_name[i], ".png"),
-  #   width = 1000,
-  #   height = 1000,
-  #   res = 300
-  # )
+  png(
+    filename = paste0("images/personograph/", state_personograph$state_name[i], ".png"),
+    width = 1000,
+    height = 1000,
+    res = 300
+  )
 
   # use the personograph library to create the visual
   # 100 icons, proportion colored is based on the uninsured rate
   personograph(props, n.icons = 100, icon.style = 6, color = list("Uninsured" = ifelse(state_personograph$expansion[i] == 1, medicaid_colors$expansion, medicaid_colors$nonexpansion), "Insured" = "gray"), plot.width = 0.95, fig.title = state_personograph$state_name[i])
 
-  # dev.off()
+  dev.off()
 }
 ```
 
 ```{r}
 # create a df containing the information we need for the json
-# write_json(state_personograph, "json/state-personograph.json", pretty = TRUE, auto_unbox = TRUE)
+write_json(state_personograph, "json/state-personograph.json", pretty = TRUE, auto_unbox = TRUE)
 ```
 
 # Plot: Insurance Rates by FPL
@@ -634,7 +653,7 @@ avg_json <- avg_df |>
 fpl_coverage_json <- bind_rows(fpl_coverage_df, avg_json)
 
 # save json so we can use it in the website
-# write_json(fpl_coverage_json, "json/state-uninsured-by-income-level.json", pretty = TRUE, auto_unbox = TRUE)
+write_json(fpl_coverage_json, "json/state-uninsured-by-income-level.json", pretty = TRUE, auto_unbox = TRUE)
 ```
 
 # Plot: Nationwide DiD
@@ -815,7 +834,7 @@ state_avg <- state_year_panel |>
 ```{r}
 # we will have to repeat this for each state we want a plot for
 # so lets declare it upfront and reuse the variable throghout
-current_state <- "Pennsylvania"
+current_state <- "Texas"
 state_expansion_year <- ifelse(is.na(expansion_years[current_state]), Inf, expansion_years[current_state])
 
 did_coefs <- did_coefs |>
@@ -1004,13 +1023,13 @@ state_df_json <- bind_rows(never_expanded_json, ever_expanded_json) |>
   arrange(state_name, year)
 
 # save the json for the website
-# write_json(state_df_json, "json/state-counterfactual.json", pretty = TRUE, auto_unbox = TRUE)
+write_json(state_df_json, "json/state-counterfactual.json", pretty = TRUE, auto_unbox = TRUE)
 ```
 
 ```{r}
 # we will have to repeat this for each state
 # so lets declare it upfront and reuse the variable throghout
-current_state = "Massachusetts"
+current_state = "Texas"
 
 # first we need the population count for low income adults per state per year
 # this gives us the denominator to convert rates to headcounts
@@ -1037,7 +1056,11 @@ selected_pop <- state_population |>
 # compute headline number
 actual_rate <- snapshot_2023$uninsured_rate
 counterfactual_rate <- snapshot_2023$uninsured_counterfactual
-rate_gap <- abs(actual_rate - counterfactual_rate)
+rate_gap <- actual_rate - counterfactual_rate
+# non-expansion: actual should be above counterfactual; expansion: below
+# flip the sign for expansion states so the headline is always a positive count
+if (!is.na(snapshot_2023$expansion_year)) rate_gap <- -rate_gap
+if (rate_gap < 0) warning("Counterfactual points the wrong direction for ", current_state)
 people_gap <- round(rate_gap * selected_pop$pop)
 expansion_status <- !is.na(snapshot_2023$expansion_year)
 state_color <- ifelse(expansion_status, medicaid_colors$expansion, medicaid_colors$nonexpansion)
@@ -1059,7 +1082,7 @@ bar_df <- tibble(
 ggplot() +
   annotate(
     "text",
-    x = 0.5, y = 0.7,
+    x = 0.5, y = 0.625,
     label = scales::comma(people_gap),
     size = 22,
     fontface = "bold",
@@ -1068,7 +1091,7 @@ ggplot() +
   ) +
   annotate(
     "text",
-    x = 0.5, y = 0.25,
+    x = 0.5, y = 0.5,
     label = headline_label,
     size = 4.5,
     color = "gray40",
@@ -1094,7 +1117,7 @@ ggplot() +
   annotate(
     "rect",
     xmin = 0, xmax = 1,
-    ymin = 0.3, ymax = 0.7,
+    ymin = 0, ymax = 0.1,
     fill = "gray92",
     color = NA
   ) +
@@ -1103,8 +1126,8 @@ ggplot() +
     "rect",
     xmin = 0,
     xmax = actual_rate,
-    ymin = 0.3,
-    ymax = 0.7,
+    ymin = 0,
+    ymax = 0.1,
     fill = state_color,
     alpha = 0.85,
     color = NA
@@ -1113,7 +1136,7 @@ ggplot() +
   annotate(
     "text",
     x = actual_rate / 2,
-    y = 0.5,
+    y = 0.05,
     label = scales::percent(actual_rate, accuracy = 0.1),
     color = "white",
     size = 4.5,
