@@ -1,8 +1,6 @@
-# MSHDS Repository
+# Master of Science in Health Data Science
 
-This repository collects some of my work and projects for the **Master of Science in Health Data Science (MSHDS)** program.  
-
----
+This repository collects some of my work and projects from the **Master of Science in Health Data Science (MSHDS)** program.  
 
 ## Highlights
 
@@ -16,8 +14,6 @@ Click any image to explore the project.
 | **Medicaid Expansion**<br>[medicaid-map.com](https://medicaid-map.com) | **Gun Deaths**<br> | **RNA-seq**<br>[Knitted report](https://htmlpreview.github.io/?https://github.com/chaycereed/mshds/blob/main/rna-seq/rna-seq.html) |
 
 </div>
-
----
 
 ## Repository Structure
 
@@ -49,8 +45,6 @@ Click any image to explore the project.
 └── README.md
 ```
 
----
-
 ## gun-deaths/
 
 A hackathon-style exploratory analysis of state-level gun death data using the `RCPA3` `states` dataset.
@@ -59,8 +53,6 @@ Contents include:
 
 - `gun_deaths_analysis.qmd` — Quarto source notebook
 - `gun_deaths_poster.png` — exported summary poster
-
----
 
 ## medicaid-expansion/
 
@@ -92,8 +84,6 @@ A Shiny application deployed to shinyapps.io:
 - `medicaid-dashboard.Rproj` — RStudio project file
 - `data/` — prebuilt `.rds` inputs the app loads (`map_summary`, `fpl_coverage_df`, `avg_df`; not included in repo)
 
----
-
 ## rna-seq/
 
 A complete RNA-seq analysis workflow developed as part of coursework.
@@ -114,8 +104,6 @@ Contents include:
 - `figures/` — exported plots  
 - `README.md` — instructions and description
 
----
-
 ## socioeconomic-disease/
 
 An analysis of socioeconomic disparities in chronic disease prevalence among U.S. adults, using NHANES
@@ -125,28 +113,9 @@ Contents include:
 
 - `ses_chronic_disease.Rmd` — source notebook
 
----
-
 ## Data Policy
 
 Raw datasets used in coursework are **not included** in the repository.  
 Users must provide their own `data/` directory when running analyses locally.
 
 Each project folder contains instructions for where data originates and how to structure the local directory.
-
----
-
-## Reproducibility
-
-Every analysis project includes:
-
-- a reproducible `.Rmd` or `.qmd` notebook  
-- a knitted HTML file for immediate viewing  
-- consistent directory structure  
-- session information  
-- exported figures  
-- clear instructions for re-running the workflow  
-
-This ensures that each assignment, analysis, or demonstration is transparent, reproducible, and self-contained.
-</content>
-</invoke>
